@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Sug'urta arizasi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #111);
+          --hint: var(--tg-theme-hint-color, #777); --box: var(--tg-theme-secondary-bg-color, #f1f2f4);
+          --btn: var(--tg-theme-button-color, #2481cc); --btnfg: var(--tg-theme-button-text-color, #fff); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px 16px 32px; background: var(--bg); color: var(--fg); font: 16px/1.35 system-ui, sans-serif; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin: 20px 0 8px; }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid transparent; border-radius: 10px; background: var(--box); color: var(--fg); }
+  input.bad, select.bad { border-color: #e5484d; }
+  .row { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
+  .up { text-transform: uppercase; }
+  .seg { display: flex; gap: 8px; }
+  .seg label { flex: 1; margin: 0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; text-align: center; padding: 11px 6px; border-radius: 10px; background: var(--box); color: var(--fg); font-size: 14px; }
+  .seg input:checked + span { background: var(--btn); color: var(--btnfg); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--fg); font-size: 15px; }
+  .check input { width: 20px; height: 20px; }
+  .drv { border: 1px solid var(--box); border-radius: 12px; padding: 4px 12px 12px; margin-bottom: 10px; }
+  .drv header { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-weight: 600; }
+  button { font-size: 16px; border: 0; border-radius: 10px; padding: 12px; width: 100%; }
+  .add { background: var(--box); color: var(--fg); }
+  .del { width: auto; padding: 4px 8px; background: none; color: #e5484d; }
+  .send { background: var(--btn); color: var(--btnfg); margin-top: 20px; font-weight: 600; }
+  #err { color: #e5484d; margin-top: 12px; min-height: 1em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<form id="f" novalidate autocomplete="off">
+  <h2>Avtomobil</h2>
+  <label for="plate">Davlat raqami</label>
+  <input id="plate" class="up" placeholder="50E391JB" maxlength="12">
+  <label>Texpasport seriyasi va raqami</label>
+  <div class="row">
+    <input id="tps" class="up" placeholder="AAG" maxlength="3">
+    <input id="tpn" inputmode="numeric" placeholder="8511299" maxlength="7">
+  </div>
+
+  <h2>Mashina egasi</h2>
+  <label class="check"><input type="checkbox" id="org"> Mashina tashkilot nomida</label>
+  <div id="owner">
+    <label>Pasport seriyasi va raqami</label>
+    <div class="row">
+      <input id="ps" class="up" placeholder="AD" maxlength="2">
+      <input id="pn" inputmode="numeric" placeholder="6044917" maxlength="7">
+    </div>
+    <label for="birth">Tug'ilgan sana (bilmasangiz bo'sh qoldiring)</label>
+    <input id="birth" class="date" inputmode="numeric" placeholder="15.09.1990" maxlength="10">
+  </div>
+
+  <h2>Haydovchilar</h2>
+  <div class="seg">
+    <label><input type="radio" name="kind" value="l" checked><span>Cheklangan</span></label>
+    <label><input type="radio" name="kind" value="u"><span>Cheklanmagan (qimmatroq)</span></label>
+  </div>
+  <div id="drivers" style="margin-top:10px"></div>
+  <button type="button" class="add" id="add">➕ Haydovchi qo'shish</button>
+
+  <h2>Muddat</h2>
+  <div class="seg">
+    <label><input type="radio" name="months" value="12" checked><span>1 yil</span></label>
+    <label><input type="radio" name="months" value="6"><span>6 oy</span></label>
+    <label><input type="radio" name="months" value="0"><span>20 kun</span></label>
+  </div>
+
+  <div id="err" role="alert"></div>
+  <button type="submit" class="send">Yuborish</button>
+</form>
+
+<template id="tpl">
+  <div class="drv">
+    <header><span class="title"></span><button type="button" class="del">O'chirish</button></header>
+    <label class="check selfrow"><input type="checkbox" class="self"> Mashina egasining o'zi</label>
+    <div class="pass">
+      <label>Pasport seriyasi va raqami</label>
+      <div class="row">
+        <input class="d-ps up" placeholder="AD" maxlength="2">
+        <input class="d-pn" inputmode="numeric" placeholder="6044917" maxlength="7">
+      </div>
+      <label>Tug'ilgan sana (ixtiyoriy)</label>
+      <input class="d-birth date" inputmode="numeric" placeholder="15.09.1990" maxlength="10">
+      <label>Qarindoshligi</label>
+      <select class="d-rel">
+        <option value="">Keyin tanlayman</option>
+        <option value="0">Qarindosh emas</option>
+        <option value="1">Ota</option><option value="2">Ona</option><option value="3">Er</option>
+        <option value="4">Xotin</option><option value="5">O'g'il</option><option value="6">Qiz</option>
+        <option value="7">Aka</option><option value="8">Uka</option><option value="9">Opa</option>
+        <option value="10">Singil</option>
+      </select>
+    </div>
+  </div>
+</template>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const $ = (s, el = document) => el.querySelector(s);
+const MAX = 5;                       // portal.MAX_DRIVERS bilan bir xil
+const radio = n => $(`input[name=${n}]:checked`).value;
+const clean = v => v.replace(/[\s\-]/g, '').toUpperCase();
+
+function renumber() {
+  const list = [...document.querySelectorAll('.drv')];
+  list.forEach((d, i) => {
+    $('.title', d).textContent = `${i + 1}-haydovchi`;
+    $('.del', d).hidden = list.length === 1;
+    // "egasining o'zi" faqat 1-haydovchi uchun va egasi jismoniy shaxs bo'lsa
+    const can = i === 0 && !$('#org').checked;
+    $('.selfrow', d).hidden = !can;
+    if (!can) $('.self', d).checked = false;
+    $('.pass', d).hidden = $('.self', d).checked;
+  });
+  $('#add').hidden = list.length >= MAX || radio('kind') === 'u';
+}
+
+function addDriver() {
+  $('#drivers').append($('#tpl').content.cloneNode(true));
+  renumber();
+}
+
+$('#add').onclick = addDriver;
+$('#drivers').addEventListener('click', e => {
+  if (e.target.classList.contains('del')) { e.target.closest('.drv').remove(); renumber(); }
+});
+document.addEventListener('change', e => {
+  const limited = radio('kind') === 'l';
+  $('#drivers').hidden = !limited;
+  $('#owner').hidden = $('#org').checked;
+  renumber();
+});
+// sana: raqam yozilganda nuqtalar o'zi qo'yiladi
+document.addEventListener('input', e => {
+  e.target.classList.remove('bad');
+  if (!e.target.classList.contains('date') || e.inputType === 'deleteContentBackward') return;
+  const n = e.target.value.replace(/\D/g, '').slice(0, 8);
+  e.target.value = [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('.');
+});
+
+function okDate(v) {
+  const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(v);
+  if (!m) return false;
+  const d = new Date(+m[3], m[2] - 1, +m[1]);
+  return d.getDate() === +m[1] && d.getMonth() === m[2] - 1 && +m[3] > 1900 && d < new Date();
+}
+
+$('#f').onsubmit = e => {
+  e.preventDefault();
+  const bad = [];
+  const check = (el, ok, name) => { el.classList.toggle('bad', !ok); if (!ok) bad.push(name); };
+  const val = (el, re, name) => { const v = clean(el.value); check(el, re.test(v), name); return v; };
+  const date = (el, name) => { const v = el.value.trim(); check(el, !v || okDate(v), name); return v; };
+
+  const org = $('#org').checked;
+  const data = {
+    plate: val($('#plate'), /^\d{2}([A-Z]\d{3}[A-Z]{2}|\d{3}[A-Z]{2,3})$/, 'davlat raqami'),
+    tps: val($('#tps'), /^[A-Z]{2,3}$/, 'texpasport seriyasi'),
+    tpn: val($('#tpn'), /^\d{7}$/, 'texpasport raqami'),
+    org,
+    ps: org ? '' : val($('#ps'), /^[A-Z]{2}$/, 'pasport seriyasi'),
+    pn: org ? '' : val($('#pn'), /^\d{7}$/, 'pasport raqami'),
+    birth: org ? '' : date($('#birth'), "tug'ilgan sana"),
+    unlimited: radio('kind') === 'u',
+    months: +radio('months'),
+    drivers: []
+  };
+  if (!data.unlimited) {
+    document.querySelectorAll('.drv').forEach((d, i) => {
+      const n = `${i + 1}-haydovchi`;
+      if ($('.self', d).checked) return data.drivers.push({ self: true });
+      data.drivers.push({
+        ps: val($('.d-ps', d), /^[A-Z]{2}$/, `${n} pasport seriyasi`),
+        pn: val($('.d-pn', d), /^\d{7}$/, `${n} pasport raqami`),
+        birth: date($('.d-birth', d), `${n} tug'ilgan sanasi`),
+        rel: $('.d-rel', d).value
+      });
+    });
+  }
+  $('#err').textContent = bad.length ? "To'g'rilang: " + bad.join(', ') : '';
+  if (bad.length) return;
+  if (!tg || !tg.initDataUnsafe) return $('#err').textContent = 'Bu sahifa faqat Telegram ichida ishlaydi.';
+  tg.sendData(JSON.stringify(data));
+};
+
+addDriver();
+</script>
+</body>
+</html>
